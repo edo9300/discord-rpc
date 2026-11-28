@@ -5,6 +5,7 @@ option(USE_STATIC_CRT "Use /MT[d] for dynamic library" OFF)
 option(WARNINGS_AS_ERRORS "When enabled, compiles with `-Werror` (on *nix platforms)." OFF)
 
 set(CMAKE_CXX_STANDARD 14)
+set(VERSION 4.0.0)
 
 set(BASE_RPC_SRC
     ${PROJECT_SOURCE_DIR}/include/discord_rpc.h
@@ -24,6 +25,9 @@ if (${BUILD_SHARED_LIBS})
         set(BASE_RPC_SRC ${BASE_RPC_SRC} dllmain.cpp)
     endif(WIN32)
 endif(${BUILD_SHARED_LIBS})
+
+set(DISCORD_RPC_LIBS "")
+set(DISCORD_RPC_STATIC_LIBS "")
 
 if(WIN32)
     add_definitions(-DDISCORD_WINDOWS)
@@ -57,6 +61,7 @@ if(WIN32)
         )
     endif(MSVC)
     target_link_libraries(discord-rpc PRIVATE psapi advapi32)
+	list(APPEND DISCORD_RPC_STATIC_LIBS "-lpsapi -ladvapi32")
 endif(WIN32)
 
 if(UNIX)
@@ -72,6 +77,7 @@ if(UNIX)
 
     add_library(discord-rpc ${BASE_RPC_SRC})
     target_link_libraries(discord-rpc PUBLIC pthread)
+	list(APPEND DISCORD_RPC_STATIC_LIBS "-lpthread")
 
     if (APPLE)
         target_link_libraries(discord-rpc PRIVATE "-framework AppKit, -mmacosx-version-min=10.10")
@@ -106,6 +112,7 @@ if(UNIX)
 
     if (APPLE)
         target_link_libraries(discord-rpc PRIVATE "-framework AppKit")
+		list(APPEND DISCORD_RPC_STATIC_LIBS "-framework AppKit")
     endif (APPLE)
 endif(UNIX)
 
@@ -145,3 +152,17 @@ install(
 		"../include/discord_register.h"
     DESTINATION "include"
 )
+
+string(REPLACE ";" " " DISCORD_RPC_STATIC_LIBS "${DISCORD_RPC_STATIC_LIBS}")
+if(NOT BUILD_SHARED_LIBS)
+	set(DISCORD_RPC_LIBS "${DISCORD_RPC_STATIC_LIBS}")
+	set(DISCORD_RPC_STATIC_LIBS "")
+endif()
+
+set(prefix "${CMAKE_INSTALL_PREFIX}")
+set(exec_prefix "${CMAKE_INSTALL_PREFIX}")
+set(libdir "${CMAKE_INSTALL_FULL_LIBDIR}")
+set(includedir "${CMAKE_INSTALL_FULL_INCLUDEDIR}")
+configure_file(discord-rpc.pc.in discord-rpc.pc @ONLY)
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/discord-rpc.pc"
+	DESTINATION "${CMAKE_INSTALL_LIBDIR}/pkgconfig")
